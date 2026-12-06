@@ -1,0 +1,32 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Endpoint {
+  id          String            @id @default(uuid())
+  url         String
+  secret      String
+  description String?
+  createdAt   DateTime          @default(now())
+  deliveries  DeliveryAttempt[]
+}
+
+model DeliveryAttempt {
+  id           String   @id @default(uuid())
+  endpointId   String
+  endpoint     Endpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  event        String
+  payload      Json
+  status       String
+  statusCode   Int?
+  responseBody String?
+  attemptCount Int      @default(1)
+  nextRetryAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
