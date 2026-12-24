@@ -198,6 +198,7 @@ The repository contains focused scripts for testing:
 - Database-backed job claiming and completion.
 - Delivery-attempt persistence.
 - Stale lease rejection.
+- Concurrent job claiming and distinct lease-token assignment (`FOR UPDATE SKIP LOCKED`).
 
 Run individual scripts with:
 
@@ -206,6 +207,7 @@ npx tsx scripts/test-url-safety.ts
 npx tsx scripts/test-delivery.ts
 npx tsx scripts/test-worker-lifecycle.ts
 npx tsx scripts/test-stale-lease.ts
+npx tsx scripts/test-concurrency.ts
 ```
 
 Local HTTPS integration tests use test certificates under `scripts/certs/`. These certificates and their private keys must never be committed.
