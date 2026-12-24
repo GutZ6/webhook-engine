@@ -183,17 +183,10 @@ The API enqueues a job for each registered endpoint and returns HTTP `202` when 
 
 ## Webhook Signing
 
-Outbound payloads are signed using HMAC-SHA256.
-
-The signature is calculated over the timestamp and serialized payload:
-
-```text
-HMAC_SHA256(secret, timestamp + "." + payload)
-```
-
-The timestamp and signature are sent with the webhook request.
-
-Receivers should verify the signature using the original raw request body and implement durable idempotency handling.
+Each delivery request includes the following headers:
+- `x-signature`: `sha256=<hmac-sha256-hex>` (computed over `${timestamp}.${payload}` using the endpoint secret)
+- `x-timestamp`: Unix timestamp in seconds
+- `x-idempotency-key`: Unique delivery job ID (`job.id`)
 
 ## Testing
 
