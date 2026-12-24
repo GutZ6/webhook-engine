@@ -91,8 +91,7 @@ The project explores reliable asynchronous delivery: persistent job queues, work
 ### 1. Clone the repository
 
 ```bash
-git clone <your-github-repository-url>
-cd webhook-engine
+git clone [https://github.com/GutZ6/webhook-engine.git](https://github.com/GutZ6/webhook-engine.git)
 ```
 
 ### 2. Install dependencies
@@ -246,4 +245,4 @@ This is an actively developed engineering project, not a claim of exactly-once d
 
 ## License
 
-To be determined.
+MIT
