@@ -1,4 +1,3 @@
-
 # Reliable Webhook Delivery Platform
 
 A database-backed webhook delivery system built with Next.js, TypeScript, PostgreSQL and Prisma.
@@ -49,7 +48,6 @@ The project explores reliable asynchronous delivery: persistent job queues, work
 
 ## Architecture
 
-```text
                  Application / Client
                          |
                          v
@@ -78,7 +76,6 @@ The project explores reliable asynchronous delivery: persistent job queues, work
                                    |
                                    v
                          DeliveryAttempt record
-```
 
 ## Getting Started
 
@@ -90,38 +87,28 @@ The project explores reliable asynchronous delivery: persistent job queues, work
 
 ### 1. Clone the repository
 
-```bash
-git clone [https://github.com/GutZ6/webhook-engine.git](https://github.com/GutZ6/webhook-engine.git)
-```
+git clone https://github.com/GutZ6/webhook-engine.git
 
 ### 2. Install dependencies
 
-```bash
 npm install
-```
 
 ### 3. Configure the database
 
 Create a `.env` file in the project root:
 
-```env
 DATABASE_URL="your-postgresql-connection-string"
-```
 
 Never commit `.env` or database credentials.
 
 ### 4. Generate Prisma Client and apply migrations
 
-```bash
 npx prisma generate
 npx prisma migrate deploy
-```
 
 ### 5. Start the development server
 
-```bash
 npm run dev
-```
 
 The application will be available at:
 
@@ -131,9 +118,7 @@ http://localhost:3000
 
 In a separate terminal:
 
-```bash
 npm run worker
-```
 
 **Important:** Run the worker only after configuring and verifying your webhook destinations. The worker processes pending jobs from the database.
 
@@ -145,12 +130,10 @@ npm run worker
 
 Example request:
 
-```json
 {
   "url": "https://your-public-https-endpoint.com/webhook",
   "description": "Order notifications"
 }
-```
 
 The API generates an endpoint secret. Save it securely when returned.
 
@@ -170,14 +153,12 @@ Endpoint listing omits endpoint secrets.
 
 Example request:
 
-```json
 {
   "event": "user.created",
   "data": {
     "userId": "user-123"
   }
 }
-```
 
 The API enqueues a job for each registered endpoint and returns HTTP `202` when queuing succeeds.
 
@@ -187,6 +168,52 @@ Each delivery request includes the following headers:
 - `x-signature`: `sha256=<hmac-sha256-hex>` (computed over `${timestamp}.${payload}` using the endpoint secret)
 - `x-timestamp`: Unix timestamp in seconds
 - `x-idempotency-key`: Unique delivery job ID (`job.id`)
+
+## Wire Examples
+
+### 1. Dispatch an event (`POST /api/dispatch`)
+
+curl -X POST http://localhost:3000/api/dispatch \
+  -H "Content-Type: application/json" \
+  -d '{
+    "event": "order.paid",
+    "data": {
+      "orderId": "ord_9f2a1c",
+      "amount": 49900,
+      "currency": "INR"
+    }
+  }'
+
+Sample response:
+
+{
+  "queued": 12,
+  "results": [
+    {
+      "endpointId": "f4ef6a05-4012-48dd-a726-f111f5d51de9",
+      "jobId": "2278d5ca-5e14-4187-819d-28078616c26a",
+      "status": "PENDING"
+    }
+  ]
+}
+
+### 2. Sample outbound HTTP delivery request
+
+POST /webhook HTTP/1.1
+Host: your-public-https-endpoint.com
+Content-Type: application/json
+x-timestamp: 1766763000
+x-signature: sha256=8f9c2d4a6e1b0a3c5d7e9f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c
+x-idempotency-key: 2278d5ca-5e14-4187-819d-28078616c26a
+
+{"event":"order.paid","data":{"orderId":"ord_9f2a1c","amount":49900,"currency":"INR"}}
+
+## Key Design Decisions
+
+- **PostgreSQL `FOR UPDATE SKIP LOCKED` + lease tokens (no Redis):** Keeps job state and application data in a single transactional store, avoiding dual-write drift between a database and an external broker. `SKIP LOCKED` prevents concurrent workers from claiming the same row, while per-claim lease tokens reject stale completions if a job is reclaimed after lease expiration.
+- **Pinned-IP SSRF protection:** Target URLs are validated for HTTPS, resolved via DNS, and checked against private/reserved IP ranges via `ipaddr.js`. Pinning the resolved IP at the HTTP transport layer prevents DNS rebinding attacks between validation and connection time.
+- **Timestamped HMAC-SHA256 signing + idempotency key:** Signing `${timestamp}.${payload}` allows receivers to verify payload integrity and freshness, while passing `job.id` as `x-idempotency-key` enables safe receiver-side deduplication under at-least-once delivery.
+- **Exponential backoff with jitter:** Failed deliveries retry with exponential backoff and random jitter up to the configured attempt cap to avoid thundering-herd retry spikes, with every attempt recorded in `DeliveryAttempt`.
 
 ## Testing
 
@@ -202,13 +229,11 @@ The repository contains focused scripts for testing:
 
 Run individual scripts with:
 
-```bash
 npx tsx scripts/test-url-safety.ts
 npx tsx scripts/test-delivery.ts
 npx tsx scripts/test-worker-lifecycle.ts
 npx tsx scripts/test-stale-lease.ts
 npx tsx scripts/test-concurrency.ts
-```
 
 Local HTTPS integration tests use test certificates under `scripts/certs/`. These certificates and their private keys must never be committed.
 
@@ -224,9 +249,10 @@ The following have been exercised successfully:
 - Duplicate-delivery recognition in the local test receiver.
 - Database-backed job completion and attempt persistence.
 - Stale lease rejection.
+- Concurrent worker job claiming and distinct lease-token assignment.
 - Dependency audit with zero reported vulnerabilities.
 
-Further work includes broader retry and crash-recovery testing, concurrent worker testing, graceful shutdown, expanded SSRF edge cases and production-readiness hardening.
+Further work includes broader retry and crash-recovery testing, graceful shutdown, expanded SSRF edge cases and production-readiness hardening.
 
 This is an actively developed engineering project, not a claim of exactly-once delivery. Webhook delivery systems generally need at-least-once semantics and receiver-side durable idempotency.
 
