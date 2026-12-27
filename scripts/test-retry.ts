@@ -29,7 +29,6 @@ async function main() {
 
   console.log("Created isolated retry job:", job.id);
 
-  // Always returns HTTP 503. No network request is made.
   const failingSender: typeof sendWebhook = async () => ({
     statusCode: 503,
     responseBody: "Simulated service unavailable",
@@ -58,8 +57,15 @@ async function main() {
       throw new Error(`Could not claim retry job for attempt ${attempt}`);
     }
 
-    const result = await deliverJob(job.id, leaseToken, failingSender);
-    const attemptCompletedAt = Date.now();
+    const startedAt = Date.now();
+
+    const result = await deliverJob(
+      job.id,
+      leaseToken,
+      failingSender
+    );
+
+    const completedAt = Date.now();
 
     const savedJob = await prisma.webhookJob.findUnique({
       where: { id: job.id },
@@ -85,25 +91,33 @@ async function main() {
         throw new Error("Expected a scheduled retry");
       }
 
-      // Measure from delivery completion, not before the database transaction.
-      const delayMs =
-        savedJob.nextRetryAt.getTime() - attemptCompletedAt;
+      const elapsedMs = completedAt - startedAt;
+      const scheduledFromStart =
+        savedJob.nextRetryAt.getTime() - startedAt;
 
       const expectedBase = BASE_DELAY_MS * 2 ** (attempt - 1);
-      const minimum = expectedBase - 100;
-      const maximum = expectedBase * 1.2 + 100;
 
-      if (delayMs < minimum || delayMs > maximum) {
+      // Retry delay is BASE_DELAY_MS * 2^(attempt-1),
+      // plus random jitter between 0% and 20%.
+      // Account for execution time between starting delivery
+      // and calculating nextRetryAt.
+      const minimum = expectedBase - 50;
+      const maximum = elapsedMs + expectedBase * 1.2 + 100;
+
+      if (
+        scheduledFromStart < minimum ||
+        scheduledFromStart > maximum
+      ) {
         throw new Error(
-          `Unexpected retry delay: ${delayMs}ms; expected ${minimum}-${maximum}ms`
+          `Unexpected retry scheduling: ${scheduledFromStart}ms; ` +
+          `expected ${minimum}-${maximum}ms`
         );
       }
 
       console.log(
-        `PASS: Retry ${attempt} scheduled with valid backoff (${delayMs}ms).`
+        `PASS: Retry ${attempt} scheduled within backoff bounds.`
       );
 
-      // Make the retry immediately eligible for this controlled test.
       await prisma.webhookJob.update({
         where: { id: job.id },
         data: { nextRetryAt: new Date(0) },

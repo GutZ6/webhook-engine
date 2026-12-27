@@ -25,25 +25,42 @@ export async function GET(req: NextRequest) {
     if (endpointId) where.endpointId = endpointId;
     if (status) where.status = status;
 
-    const deliveries = await prisma.deliveryAttempt.findMany({
-      where,
-      take,
-      orderBy: { createdAt: "desc" },
-      include: {
-        endpoint: {
-          select: {
-            id: true,
-            url: true,
-            description: true,
+    const [deliveries, activeJobCount] = await Promise.all([
+      prisma.deliveryAttempt.findMany({
+        where,
+        take,
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          endpointId: true,
+          event: true,
+          payload: true,
+          status: true,
+          statusCode: true,
+          responseBody: true,
+          attemptCount: true,
+          createdAt: true,
+          endpoint: {
+            select: {
+              id: true,
+              url: true,
+              description: true,
+            },
           },
         },
-      },
-    });
+      }),
+      prisma.webhookJob.count({
+        where: {
+          status: { in: ["PENDING", "RETRY_SCHEDULED"] },
+        },
+      }),
+    ]);
 
     return NextResponse.json(
       {
         success: true,
         count: deliveries.length,
+        activeJobCount,
         data: deliveries,
       },
       { status: 200 }
