@@ -277,9 +277,16 @@ export default function Page() {
 
   const selectedPayload = selectedDelivery?.payload;
   const formattedPayload = JSON.stringify(selectedPayload, null, 2) ?? String(selectedPayload ?? '—');
+  const successfulDeliveries = deliveries.filter((delivery) =>
+    ['DELIVERED', 'SUCCEEDED', 'SUCCESS'].includes(delivery.status?.toUpperCase() ?? ''),
+  ).length;
+  const successRate = deliveries.length
+    ? Math.round((successfulDeliveries / deliveries.length) * 100)
+    : 0;
 
   return (
-    <main className="mx-auto min-h-screen max-w-6xl space-y-8 px-6 py-10">
+    <main className="min-h-screen bg-slate-50 text-slate-900">
+      <div className="mx-auto max-w-6xl space-y-8 px-6 py-10">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Webhook dashboard</h1>
@@ -295,6 +302,19 @@ export default function Page() {
         </button>
       </header>
 
+      <section aria-label="Dashboard summary" className="grid gap-3 sm:grid-cols-3">
+        {[
+          { label: 'Active Endpoints', value: endpoints.length },
+          { label: 'Total Deliveries', value: deliveries.length },
+          { label: 'Success Rate', value: `${successRate}%` },
+        ].map((metric) => (
+          <div key={metric.label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p className="text-sm text-slate-500">{metric.label}</p>
+            <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">{metric.value}</p>
+          </div>
+        ))}
+      </section>
+
       {notice && (
         <p role="status" className="rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
           {notice}
@@ -306,31 +326,34 @@ export default function Page() {
         </p>
       )}
 
-      <section className="space-y-4 rounded-lg border bg-card p-5 text-card-foreground">
+      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div>
           <h2 className="text-lg font-semibold">Register New Endpoint</h2>
           <p className="text-sm text-muted-foreground">Add a destination to receive webhook events.</p>
         </div>
-        <form onSubmit={handleAddEndpoint} className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
+        <form onSubmit={handleAddEndpoint} className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
           <label className="grid gap-1.5 text-sm font-medium">
-            URL
+            <span className="whitespace-nowrap">URL</span>
             <input
               type="url"
               required
               value={newUrl}
               onChange={(event) => setNewUrl(event.target.value)}
               placeholder="https://example.com/webhook"
-              className="rounded-md border bg-background px-3 py-2 font-normal"
+              className="min-w-0 rounded-md border border-slate-200 bg-white px-3 py-2 font-mono text-xs font-normal"
             />
           </label>
           <label className="grid gap-1.5 text-sm font-medium">
-            Signing Secret <span className="font-normal text-muted-foreground">(optional)</span>
+            <span className="whitespace-nowrap">
+              Signing Secret
+              <span className="ml-1 text-xs font-normal text-slate-400">(optional)</span>
+            </span>
             <input
               type="password"
               value={newSecret}
               onChange={(event) => setNewSecret(event.target.value)}
               placeholder="Generate automatically"
-              className="rounded-md border bg-background px-3 py-2 font-normal"
+              className="min-w-0 rounded-md border border-slate-200 bg-white px-3 py-2 font-normal"
             />
           </label>
           <button
@@ -343,16 +366,16 @@ export default function Page() {
         </form>
       </section>
 
-      <section className="space-y-4">
+      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-xl font-semibold">Endpoints</h2>
         {loading ? (
           <p className="text-muted-foreground">Loading endpoints...</p>
         ) : endpoints.length === 0 ? (
           <p className="rounded-lg border p-6 text-muted-foreground">No endpoints registered.</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="overflow-x-auto rounded-lg border border-slate-200">
             <table className="w-full text-left text-sm">
-              <thead className="bg-muted">
+              <thead className="bg-slate-50">
                 <tr>
                   <th className="px-4 py-3 font-medium">URL</th>
                   <th className="px-4 py-3 font-medium">Status</th>
@@ -362,17 +385,24 @@ export default function Page() {
               </thead>
               <tbody>
                 {endpoints.map((endpoint) => (
-                  <tr key={endpoint.id} className="border-t">
-                    <td className="break-all px-4 py-3">{endpoint.url ?? ''}</td>
-                    <td className="px-4 py-3">{endpoint.status ?? 'ACTIVE'}</td>
+                  <tr key={endpoint.id} className="border-t border-slate-100">
+                    <td className="break-all px-4 py-3 font-mono text-xs">{endpoint.url ?? ''}</td>
+                    <td className="px-4 py-3">
+                      <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                        {endpoint.status ?? 'ACTIVE'}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 font-mono text-xs">{endpoint.id}</td>
                     <td className="px-4 py-3">
                       <button
                         type="button"
                         onClick={() => handleDeleteEndpoint(String(endpoint.id ?? ''))}
-                        className="rounded-md bg-red-600 px-3 py-1.5 font-medium text-white hover:bg-red-700"
+                        aria-label="Delete endpoint"
+                        className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
                       >
-                        Delete
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M4 7h16M10 11v6m4-6v6M5 7l1 13h12l1-13M9 7V4h6v3" />
+                        </svg>
                       </button>
                     </td>
                   </tr>
@@ -383,7 +413,7 @@ export default function Page() {
         )}
       </section>
 
-      <section className="space-y-4">
+      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-xl font-semibold">Recent deliveries</h2>
@@ -400,7 +430,7 @@ export default function Page() {
               type="button"
               onClick={() => void loadDashboard()}
               disabled={refreshing}
-              className="rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted disabled:cursor-wait disabled:opacity-60"
+              className="rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
             >
               {refreshing ? 'Refreshing...' : 'Refresh'}
             </button>
@@ -411,16 +441,17 @@ export default function Page() {
         ) : deliveries.length === 0 ? (
           <p className="rounded-lg border p-6 text-muted-foreground">No recent deliveries.</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="overflow-x-auto rounded-lg border border-slate-200">
             <table className="w-full min-w-[900px] table-fixed text-left text-sm">
-              <thead className="bg-muted">
+              <thead className="bg-slate-50">
                 <tr>
-                  <th className="w-[28%] px-4 py-3 font-medium">Target URL</th>
-                  <th className="w-[18%] px-4 py-3 font-medium">Event</th>
-                  <th className="w-[15%] px-4 py-3 font-medium">Status</th>
-                  <th className="w-[12%] px-4 py-3 font-medium">HTTP status</th>
-                  <th className="w-[10%] px-4 py-3 font-medium">Attempt #</th>
-                  <th className="w-[17%] px-4 py-3 font-medium">Created at</th>
+                  <th className="w-[25%] px-4 py-3 font-medium">Target URL</th>
+                  <th className="w-[17%] px-4 py-3 font-medium">Event</th>
+                  <th className="w-[14%] px-4 py-3 font-medium">Status</th>
+                  <th className="w-[11%] px-4 py-3 font-medium">HTTP status</th>
+                  <th className="w-[9%] px-4 py-3 font-medium">Attempt #</th>
+                  <th className="w-[20%] px-4 py-3 font-medium">Created at</th>
+                  <th className="w-[4%] px-3 py-3" aria-label="Open details" />
                 </tr>
               </thead>
               <tbody>
@@ -441,21 +472,26 @@ export default function Page() {
                           setSelectedDelivery(delivery);
                         }
                       }}
-                      className="cursor-pointer border-t transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      className="group cursor-pointer border-t border-slate-100 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
                       <td className="max-w-0 px-4 py-3">
-                        <span className="block truncate" title={targetUrl}>{targetUrl}</span>
+                        <span className="block truncate font-mono text-xs" title={targetUrl}>{targetUrl}</span>
                       </td>
-                      <td className="truncate px-4 py-3" title={delivery.event ?? ''}>{delivery.event ?? '—'}</td>
+                      <td className="truncate px-4 py-3 font-mono text-xs" title={delivery.event ?? ''}>{delivery.event ?? '—'}</td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${getStatusClasses(status)}`}>
                           {status}
                         </span>
                       </td>
-                      <td className="px-4 py-3">{delivery.statusCode ?? '—'}</td>
+                      <td className="px-4 py-3 font-mono text-xs">{delivery.statusCode ?? '—'}</td>
                       <td className="px-4 py-3">{delivery.attemptCount ?? '—'}</td>
                       <td className="px-4 py-3" title={delivery.createdAt ? new Date(delivery.createdAt).toLocaleString() : ''}>
                         <time dateTime={delivery.createdAt}>{formatRelativeTime(delivery.createdAt)}</time>
+                      </td>
+                      <td className="px-3 py-3 text-right">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="ml-auto h-4 w-4 text-slate-300 transition-all group-hover:translate-x-0.5 group-hover:text-slate-600">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="m9 18 6-6-6-6" />
+                        </svg>
                       </td>
                     </tr>
                   );
@@ -481,7 +517,7 @@ export default function Page() {
             <div className="mb-6 flex items-start justify-between gap-4">
               <div>
                 <h2 id="delivery-detail-title" className="text-xl font-semibold">Delivery details</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{selectedDelivery.event ?? 'Webhook delivery'}</p>
+                <p className="mt-1 font-mono text-xs text-muted-foreground">{selectedDelivery.event ?? 'Webhook delivery'}</p>
               </div>
               <button
                 type="button"
@@ -503,7 +539,7 @@ export default function Page() {
               </div>
               <div>
                 <dt className="font-medium text-muted-foreground">Event name</dt>
-                <dd className="mt-1">{selectedDelivery.event ?? '—'}</dd>
+                <dd className="mt-1 font-mono text-xs">{selectedDelivery.event ?? '—'}</dd>
               </div>
               <div>
                 <dt className="font-medium text-muted-foreground">Idempotency key</dt>
@@ -532,6 +568,7 @@ export default function Page() {
           </aside>
         </div>
       )}
+      </div>
     </main>
   );
 }
